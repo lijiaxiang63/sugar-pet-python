@@ -5,58 +5,22 @@
 
 ## 仓库结构
 
-- `src/sugar_pet/`：Python 包（`uv run pytest`、`uv run ruff check .`）
-- `app/`：桌面 app（Go，MyGo 原生 UI），配置在 `app/mygo.json`
-- `docs/`：VitePress 用户指南（中英文），截图在 `docs/public/screenshots/`
+- `src/sugar_pet/`：Python 包和命令行（`uv run pytest`、`uv run ruff check .`）
+- `tests/`：测试，图像都是合成的
+- `scripts/`：重新生成内置图谱和分类流程图（`docs/classify-flow-*.svg`）
+- `references/`：López-González 等人的原文
+
+桌面 app 和用户指南在另一个仓库：https://github.com/lijiaxiang63/sugar-pet
 
 ## 规则
 
-### 1. 桌面 app 使用 MyGo 框架
-
-- `app/` 下的桌面 app 用 [MyGo](https://mygo.run/docs) 开发，界面是 MyGo 的原生 UI（`github.com/egoist/mygo/ui`），不用 webview。
-- 写或改界面代码前，先查 MyGo 文档，不要凭记忆猜 API：
-  - 文档首页：https://mygo.run/docs
-  - 原生 UI 组件：https://mygo.run/docs/ui
-  - 命令行：https://mygo.run/docs/cli
-  - 配置（`mygo.json`）：https://mygo.run/docs/configuration
-  - 打包发布：https://mygo.run/docs/distribution
-  - Go API：https://pkg.go.dev/github.com/egoist/mygo
-- MyGo 的版本以 `app/go.mod` 为准；文档与该版本不一致时，以本地模块源码（`go doc github.com/egoist/mygo/ui`）为准。
-- MyGo 命令都通过 `go tool mygo` 在 `app/` 目录下运行。
-
-### 2. 修改代码后自动提交
+### 1. 修改代码后自动提交
 
 - 每完成一项修改，确认测试通过后直接 `git commit`，不必先问我。
 - 直接提交到 `main`，不要新建分支；不要 `git push`，除非我明确要求。
-- 提交信息沿用仓库现有风格：英文、一句完整的祈使句，说明这次改动做了什么（例如 `Make the individual analysis three steps that hand their files on`）。
+- 提交信息沿用仓库现有风格：英文、一句完整的祈使句，说明这次改动做了什么。
 
-### 3. 桌面 app 改完后编译并运行，供我测试
+### 2. 与桌面 app 保持一致
 
-涉及 `app/` 的修改，改好并提交后：
-
-```bash
-cd app
-go vet ./... && go test ./...
-go tool mygo build -platform darwin/arm64 -skip-dmg
-osascript -e 'quit app "SUGAR-PET"' 2>/dev/null
-open build/darwin-arm64/SUGAR-PET.app
-```
-
-- 编译失败或测试不通过时先修好，不要把跑不起来的版本交给我。
-- 打开 app 后告诉我改了哪些地方、该去哪个页面看、怎么操作来验证。
-
-### 4. 不要主动更新文档截图
-
-- 修改桌面 app 后，**不要**急着重新生成截图（`docs/public/screenshots/`、`app/screenshots/`，即 `docs/scripts/screenshots.sh` 或 `--snapshot`），除非我主动提出。
-- 界面改动可能还会反复调整；如果截图已明显过时，在回复里提一句即可。
-
-## Brain
-
-`brain/` 是 Obsidian 格式的笔记库，作为跨会话的持久记忆（来自
-[brainmaxxing](https://github.com/poteto/brainmaxxing)）。
-
-- **先读**：动手前先看 `brain/index.md`，读与任务相关的笔记。
-- **后写**：犯错、被纠正，或对代码库有值得记录的发现之后，写进去。
-- **结构**：一个主题一个文件；目录用 `[[wikilink]]` 索引，索引里不写正文。
-- **维护**：删掉过时的笔记和残留文件。
-- 仓库是公开的，不要写入患者数据或其他私人信息。
+- 桌面 app 的数值核心（`app/core`）是本包的 Go 移植版，并带有 `classify_text.json` 和 `report.css` 的副本。
+- 改了数值算法、命令行选项、报告文案或样式表时，在回复里提醒我桌面 app 也要同步改。

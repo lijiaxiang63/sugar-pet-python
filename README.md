@@ -21,13 +21,13 @@ The only difference between methods is how `factor` is estimated.
 ## Install
 
 ```bash
-pip install git+https://github.com/lijiaxiang63/sugar-pet
+pip install git+https://github.com/lijiaxiang63/sugar-pet-python
 ```
 
 or, to work on the code:
 
 ```bash
-git clone https://github.com/lijiaxiang63/sugar-pet && cd sugar-pet && uv sync
+git clone https://github.com/lijiaxiang63/sugar-pet-python && cd sugar-pet-python && uv sync
 ```
 
 Python 3.10+; depends only on numpy, scipy and nibabel. Group statistics
@@ -35,122 +35,17 @@ Python 3.10+; depends only on numpy, scipy and nibabel. Group statistics
 [GrouVox](https://github.com/lijiaxiang63/GrouVox):
 
 ```bash
-pip install "sugar-pet[stats] @ git+https://github.com/lijiaxiang63/sugar-pet"
+pip install "sugar-pet[stats] @ git+https://github.com/lijiaxiang63/sugar-pet-python"
 ```
 
 ## Desktop app
 
-[`app/`](app) holds SUGAR-PET, a desktop app with the same methods and
-nothing to install beside it: no Python, and no MATLAB except for the one
-optional page that drives SPM. It is one small native
-program (about 12 MB) for macOS, Windows and Linux, written in Go with
-[MyGo](https://github.com/egoist/mygo)'s native UI, in English and Chinese.
-
-![SUGAR-PET](app/screenshots/normalize-en.png)
-
-The [user guide](https://lijiaxiang63.github.io/sugar-pet/) walks through the
-app step by step, with screenshots of every page.
-
-### Projects
-
-The app works on one **project** at a time. A project is a folder with your
-images, everything the analyses write, and a file,
-`sugar-pet-project.json`, that records the images, what was chosen on every
-page, the options of the analyses and what each step last did. The file is
-written as you work: there is nothing to save, and a project opened again is
-where it was left, results included. The app opens with a page to make a
-project, open one, or pick one opened lately.
-
-The pages of a project follow the workflow below, one step after the other:
-
-1. **Data.** The patients, the healthy controls (at least 3) and, if you
-   have one, a table of age and sex are given here once; every other page
-   takes them from it. Images stay where they are or are copied into the project, as
-   you choose. The project also says whether its images are in MNI space or
-   still in native space.
-2. **Spatial Normalisation**, only for images in native space: warps them
-   into MNI space with SPM.
-3. **Intensity Normalisation.** Normalises the patients and the controls
-   together, the same way, and shows the factors of both groups in one
-   table. It begins by summarising the controls of the project into the
-   *control statistics* (the reference of the command line): there is no
-   step to build them, and they are summarised anew only after the
-   controls or their settings have changed. Where only the covariates have
-   changed, the images normalised still stand: Z-score Maps summarises the
-   controls anew instead.
-4. **Z-score Maps** of the patients, from the images step 3 wrote.
-5. **Classify Parkinsonism**, from the maps step 4 wrote.
-6. **Compare Groups**, the patients against the controls, on the images
-   step 3 wrote; and **Reference Cluster**.
-7. **Quick Classification**, for one more patient that is not added to
-   the project: it is warped, normalised, mapped against the project's
-   controls and classified the way the project's patients were, and its
-   map and reading are shown; its files go into `quick/<name>`.
-
-Nothing is computed twice. A step reads what the one before it wrote, waits
-until that one has run, and is marked as to be run again once what it rests
-on has changed. Every patient is compared with the controls of the project
-and no others: the maps, the classification and the group comparison all
-rest on the same ones, so the app takes no reference built elsewhere.
-**Masks & Atlas** shows the built-in regions.
-
-The project folder is laid out as `sugar-pet init` lays out a study, and the
-app reads and writes the same files as the command line (reference folders,
-output names, cluster reports, classification reports), so the two can be
-mixed. Two things are the app's own: it writes the normalised images by
-group, in `normalised/patients` and `normalised/controls`, and its
-`factors.tsv` has a `group` column. What lies in the project folder is
-recorded by where it is in it, so a project that holds its images can be
-moved, or opened on another computer.
-
-The two normalisations are different steps. *Spatial* normalisation warps a
-native-space PET into MNI space; it is `sugar-pet spatial-norm`, needs
-MATLAB and SPM12/SPM25 (the app finds MATLAB and asks for the SPM folder),
-and is only for images that are not in MNI space yet. *Intensity*
-normalisation, the subject of this package, divides each image by its
-factor and needs nothing else.
-
-The options that most runs leave alone are in the settings: the gear at the
-bottom of the sidebar, or ⌘, / Ctrl+,. Those of the analyses (smoothing, the
-iterative methods, how the controls are summarised, the cross-check of the
-classification, the correction of a group comparison) are kept in the
-project, and a new project starts with the defaults; SPM, MATLAB and the
-language are the app's.
-
-Installers for macOS, Windows and Linux are on the
-[releases page](https://github.com/lijiaxiang63/sugar-pet/releases). From
-version 0.7.0 on, the app updates itself from there: it checks soon
-after it opens and once a day, and **Check for Updates…** in the settings
-checks at once (copies installed from the `.deb` or `.rpm` package are
-updated by the package manager).
-
-To release a version: set it in `app/mygo.json`, `app/core/reference.go`
-and `pyproject.toml`, name its section in
-[`app/CHANGELOG.md`](app/CHANGELOG.md) (the update window shows it), and
-push the tag `v<version>`. [`release.yml`](.github/workflows/release.yml)
-builds every platform, signs the updates and publishes the release. The
-updates are signed with the key whose public half is `updates.publicKey` in
-`app/mygo.json`; its secret half is the repository secret
-`MYGO_UPDATER_PRIVATE_KEY`, and is not in the repository. Keep a copy of it:
-installed apps accept no update signed with another key.
-
-Or build the app with Go 1.27+:
-
-```bash
-cd app
-go tool mygo build        # this machine: build/<os>-<arch>/
-go tool mygo build -platform darwin/universal,windows/amd64,linux/amd64
-go tool mygo dev          # run it while working on the code
-```
-
-The numeric core ([`app/core`](app/core)) is a Go port of this package,
-GrouVox's two-sample t-test and corrections included. `app/parity/run.py`
-runs the same commands through both and compares every output: images agree
-to about 1e-6 of their range, tables and cluster reports exactly.
-`go test ./...` in `app` drives the app's pages through a whole analysis of
-made-up images. With `SPM_PATH` set to an SPM folder, `run.py` also warps
-`<work>/native/*` through both. The macOS app is signed ad hoc, not notarised: open it the
-first time with right-click > Open.
+[SUGAR-PET](https://github.com/lijiaxiang63/sugar-pet) is a desktop app for macOS, Windows and Linux with the same
+methods, and needs no Python. It lives in a repository of its own, with the
+[user guide](https://lijiaxiang63.github.io/sugar-pet/) and the
+[installers](https://github.com/lijiaxiang63/sugar-pet/releases). The app and this package read and write the same
+files (reference folders, output names, cluster and classification reports),
+so the two can be mixed.
 
 ## Quick start
 
@@ -254,7 +149,7 @@ below read `patients/`, `controls/`, `participants.tsv` and `hc_reference/`
 from it: put your data in it and run them from inside it (`cd study/`).
 Where they write is up to you (`-o`); `init` makes `compare/` and `zmaps/`
 for the group comparison and the maps. A project of the
-[desktop app](#projects) is such a folder: making one lays it out the same
+[desktop app](#desktop-app) is such a folder: making one lays it out the same
 way, and a study folder opened in the app becomes a project.
 
 **1. Treat patients and controls the same way.** Same scanner and
@@ -429,15 +324,6 @@ The files are named after the image (`sub-01_pet.nii.gz` gives `sub-01`). Two
 images that would get the same name, such as `a/pet.nii.gz` and `b/pet.nii.gz`,
 are refused before anything is written, so that one patient's report cannot
 replace another's.
-
-In the [desktop app](#desktop-app) this is the **Classify Parkinsonism** page,
-which lists the conclusions and opens the reports. It reads the maps the
-Z-score Maps page wrote. Unlike the command line, the app checks its findings
-with other normalisations (point 3 below) only when *Settings › Classify
-Parkinsonism › Cross-check with another normalisation* is on: it is off at
-first, so that no further map is computed.
-
-![The Classify Parkinsonism page of SUGAR-PET](app/screenshots/classify-en.png)
 
 **It is decision support, not a diagnosis.** The diagnostic criteria (MSA 2022,
 PSP 2017, DLB 2017) count FDG-PET as supportive only, and the rules below come
@@ -665,8 +551,7 @@ sugar-pet spatial-norm raw/*_pet.nii.gz -o mni/ --spm-path /path/to/spm12 --jobs
 ```
 
 It crops each scan around the head, moves the origin to the brain centre and
-writes 2 mm MNI-space images. Always check the result visually. The desktop
-app does the same on its **Spatial Normalisation** page.
+writes 2 mm MNI-space images. Always check the result visually.
 
 ## How it works, and where it differs from the paper
 
@@ -749,22 +634,11 @@ MNI downloads. `scripts/classify_flowchart.py` redraws the flowchart of the
 classification (`docs/classify-flow-en.svg` and `-zh.svg`); the thresholds are
 written out in it, so change them there when they change in `classify.py`.
 
-The wording and the style sheet of the classification report
-(`classify_text.json`, `report.css`) live in `src/sugar_pet/data` and, as a
-copy for the desktop app, in `app/core/data`; a test fails when the two differ.
-
-The [user guide](https://lijiaxiang63.github.io/sugar-pet/) is a VitePress site
-in [`docs/`](docs), in English and Chinese (`docs/zh`):
-
-```bash
-cd docs
-npm install
-npm run dev               # the guide on http://localhost:5173/sugar-pet/
-sh scripts/screenshots.sh # redraw its screenshots from the app (needs Go and pngquant)
-```
-
-A push to `main` that touches `docs/` publishes it on GitHub Pages
-([`docs.yml`](.github/workflows/docs.yml)).
+The numeric core of the [desktop app](https://github.com/lijiaxiang63/sugar-pet) is a Go port of this package. It
+has its own copy of the wording and the style sheet of the classification
+report (`classify_text.json` and `report.css`, here in `src/sugar_pet/data`),
+and `app/parity/run.py` there compares every output of the two. A change to
+the numbers, the texts or the style sheet is to be made in both.
 
 ## References
 

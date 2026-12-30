@@ -24,7 +24,7 @@ from .reference import Reference
 
 _INSTALL_HINT = (
     "group statistics need the GrouVox package: "
-    'pip install "sugar-pet[stats] @ git+https://github.com/lijiaxiang63/sugar-pet"'
+    'pip install "sugar-pet[stats] @ git+https://github.com/lijiaxiang63/sugar-pet-python"'
 )
 
 

@@ -15,64 +15,24 @@
 ## 安装
 
 ```bash
-pip install git+https://github.com/lijiaxiang63/sugar-pet
+pip install git+https://github.com/lijiaxiang63/sugar-pet-python
 ```
 
 用于本地开发：
 
 ```bash
-git clone https://github.com/lijiaxiang63/sugar-pet && cd sugar-pet && uv sync
+git clone https://github.com/lijiaxiang63/sugar-pet-python && cd sugar-pet-python && uv sync
 ```
 
 需要 Python 3.10+，核心包只依赖 numpy、scipy 和 nibabel。如果需要使用组间统计功能（`sugar-pet compare`），还需一并安装 [GrouVox](https://github.com/lijiaxiang63/GrouVox)：
 
 ```bash
-pip install "sugar-pet[stats] @ git+https://github.com/lijiaxiang63/sugar-pet"
+pip install "sugar-pet[stats] @ git+https://github.com/lijiaxiang63/sugar-pet-python"
 ```
 
 ## 桌面应用
 
-[`app/`](app) 目录下是配套的 SUGAR-PET 桌面应用。它与命令行版本使用同一套算法，但开箱即用，无需配置 Python 环境（只有可选的“空间标准化”页面在调用 SPM 时才需要 MATLAB）。应用体积约 12 MB，支持 macOS、Windows 和 Linux，基于 Go 和 [MyGo](https://github.com/egoist/mygo) 原生界面库编写，支持中英文界面切换。
-
-![SUGAR-PET](app/screenshots/normalize-zh.png)
-
-[使用文档](https://lijiaxiang63.github.io/sugar-pet/zh/)对桌面端的每个页面都提供了详细的分步说明和截图。
-
-### 项目
-
-桌面端以**项目**为单位工作。一个项目就是一个文件夹，里面有你的图像、各项分析写出的全部结果，以及一个项目文件 `sugar-pet-project.json`，记录项目的图像、各页面的选择、分析选项和每一步上次运行的结果。项目文件边操作边自动保存，没有“保存”按钮；再次打开项目时，进度和结果都还在。应用启动后先显示新建项目、打开项目和最近项目的页面。
-
-打开项目后，各页面按下面的流程一步一步往下走：
-
-1. **数据。** 患者、健康对照以及可选的年龄性别表格只在这里给一次，其他页面都从这里取。图像可以留在原处，也可以复制进项目，由你选择。项目还记录图像是已在 MNI 空间，还是仍在原始空间。
-2. **空间标准化**，仅用于原始空间的图像：调用 SPM 把它们配准到 MNI 空间。
-3. **强度归一化。** 对患者和对照按同样的方式一起归一化，两组的因子列在同一张表里。运行时先用项目的对照自动建立参考库：没有单独的建库步骤，只有对照或建库设置变动后才会重建。只改了协变量时，已归一化的图像仍然有效，改由 Z 值图重建参考库。
-4. **Z 值图**，只做患者，读取第 3 步写出的图像。
-5. **帕金森综合征分类**，读取第 4 步写出的图。
-6. **组间比较**，患者对对照，读取第 3 步写出的图像；以及**参考簇**。
-
-整个流程不做重复计算：每一步读取上一步写出的文件，上一步没跑完时会等待，所依据的内容变动后会提示重新运行。项目里没有对照时，可以在**参考库**页面导入在别处建好的参考库；平时这个页面用来查看当前参考库。**掩膜与图谱**页面列出内置的脑区。
-
-项目文件夹的布局与 `sugar-pet init` 建立的研究文件夹相同，桌面端读写的文件（参考库文件夹、输出命名、团块报告、分类报告）与命令行版本一致，两者可以混用。有两点是桌面端特有的：归一化后的图像按组写入 `normalised/patients` 和 `normalised/controls`，`factors.tsv` 多一列 `group`。项目内的文件按它在项目中的相对位置记录，所以带着图像的项目可以整体移动，或拿到另一台电脑上打开。
-
-需要注意区分两个“normalisation”：**空间标准化**是指把原始空间的 PET 图像配准到 MNI 标准空间（对应 `sugar-pet spatial-norm`），需要 MATLAB 和 SPM12/SPM25（应用会自动查找 MATLAB，SPM 路径需手动指定），只有图像尚未配准到 MNI 空间时才需要这一步。**强度归一化**则是本工具的核心：将每幅图像除以各自估计出的因子，不依赖任何外部软件。
-
-大多数分析用不着改动的选项都收在“设置”里：点击侧边栏底部的齿轮，或按 ⌘, / Ctrl+,。其中分析选项（平滑、迭代方法、参考库的建法、分类的交叉验证、组间比较的校正方式）保存在项目里，新项目从默认值开始；SPM、MATLAB 和界面语言属于应用本身。
-
-macOS、Windows 和 Linux 的预编译安装包可在[发布页](https://github.com/lijiaxiang63/sugar-pet/releases)下载。从 0.7.0 版起，应用会从发布页自动更新：启动后不久检查一次，此后每天检查一次；也可以在“设置”里点击**检查更新…**立即检查（通过 `.deb` 或 `.rpm` 安装的版本由系统的包管理器更新）。
-
-发布新版本的步骤：把 `app/mygo.json`、`app/core/reference.go` 和 `pyproject.toml` 中的版本号改为新版本，在 [`app/CHANGELOG.md`](app/CHANGELOG.md) 中写好该版本的小节（更新窗口会显示这段内容），然后推送 `v<版本号>` 标签。[`release.yml`](.github/workflows/release.yml) 会构建各个平台、为更新包签名并发布。更新包用一对密钥签名：公钥是 `app/mygo.json` 里的 `updates.publicKey`，私钥保存在仓库的 Secret `MYGO_UPDATER_PRIVATE_KEY` 中，不在仓库里。请务必备份私钥：已安装的应用不接受用其他密钥签名的更新。
-
-也可以用 Go 1.27+ 自行编译：
-
-```bash
-cd app
-go tool mygo build        # 编译当前平台，产物输出到 build/<系统>-<架构>/
-go tool mygo build -platform darwin/universal,windows/amd64,linux/amd64
-go tool mygo dev          # 开发模式下直接运行
-```
-
-应用的数值核心（[`app/core`](app/core)）是 Python 包的 Go 移植版，同时内置了 GrouVox 的双样本 t 检验和多重比较校正。`app/parity/run.py` 会用两种实现分别运行相同的命令并逐项比对输出：图像数值差异在取值范围的 1e-6 量级，表格与团块报告完全一致。在 `app` 目录下执行 `go test ./...` 会用合成图像把应用各页面的完整流程跑一遍。macOS 版目前仅有临时签名、未经 Apple 公证，首次打开请右键点击并选择“打开”。
+[SUGAR-PET](https://github.com/lijiaxiang63/sugar-pet) 是配套的桌面应用，支持 macOS、Windows 和 Linux，使用同一套算法，无需 Python 环境。它有单独的仓库，[使用文档](https://lijiaxiang63.github.io/sugar-pet/zh/)和[安装包](https://github.com/lijiaxiang63/sugar-pet/releases)也在那里。桌面应用和本工具读写的文件（参考库文件夹、输出命名、团块报告、分类报告）一致，两者可以混用。
 
 ## 快速上手
 
@@ -152,7 +112,7 @@ sugar-pet normalize patients/*.nii.gz -m hn -r hc_reference/ -o out/
 
 适用于“患者组 vs. 健康对照组”的常规对比研究，设计时主要考虑了非典型帕金森综合征（MSA、PSP、CBS），这类疾病中传统参考区（小脑、脑桥）往往自身就存在病变。
 
-`sugar-pet init study/` 会按用户指南推荐的结构建好一项研究的文件夹和一个空的 `participants.tsv`，并说明每个文件夹的作用。下面的命令从中读取 `patients/`、`controls/`、`participants.tsv` 和 `hc_reference/`：把数据放进去之后，在这个文件夹里（`cd study/`）运行它们。结果写到哪里由你决定（`-o`）；`init` 为组间比较和 Z 值图准备了 `compare/` 和 `zmaps/`。[桌面应用](#项目)的项目就是这样一个文件夹：新建项目时按同样的结构建好，已有的研究文件夹在应用里打开后会转成项目。
+`sugar-pet init study/` 会按用户指南推荐的结构建好一项研究的文件夹和一个空的 `participants.tsv`，并说明每个文件夹的作用。下面的命令从中读取 `patients/`、`controls/`、`participants.tsv` 和 `hc_reference/`：把数据放进去之后，在这个文件夹里（`cd study/`）运行它们。结果写到哪里由你决定（`-o`）；`init` 为组间比较和 Z 值图准备了 `compare/` 和 `zmaps/`。[桌面应用](#桌面应用)的项目就是这样一个文件夹：新建项目时按同样的结构建好，已有的研究文件夹在应用里打开后会转成项目。
 
 **1. 统一预处理标准。** 患者和对照尽量来自同一台扫描仪、采用相同的重建参数，走同一套空间标准化流程，并且逐幅目视检查配准质量。
 
@@ -280,10 +240,6 @@ sugar-pet classify sub-01_pet.nii.gz -r hc_reference/ -o reports/ --covariates p
 | `classification.tsv`             | 汇总表，每幅图像一行，记录最终结论与各模式的匹配度          |
 
 输出文件按输入图像的主文件名命名（`sub-01_pet.nii.gz` 对应 `sub-01`）。如果不同目录的两幅图像会映射到相同的文件名（例如 `a/pet.nii.gz` 和 `b/pet.nii.gz`），程序会在写入任何文件之前直接报错退出，防止互相覆盖。
-
-在[桌面应用](#桌面应用)中，这对应“帕金森综合征分类”页面，可直接列出每位患者的结论并一键打开报告。它读取“Z 值图”页面写出的图。与命令行不同，桌面端只有在“设置 › 帕金森综合征分类 › 用另一种归一化方法交叉验证”打开时，才会用其他归一化方式核对发现（见下文第 3 点）；该选项默认关闭，这样不会再额外计算别的图。
-
-![SUGAR-PET 的帕金森综合征分类页面](app/screenshots/classify-zh.png)
 
 **注意：这是科研辅助决策工具，不能代替临床诊断。** 现行临床诊断标准（MSA 2022、PSP 2017、DLB 2017）均只将 FDG-PET 作为支持性证据；内置规则整理自文献，并未在你的患者队列上拟合或验证过。实际判读需结合临床表现、结构 MRI 和多巴胺转运体显像。
 
@@ -449,7 +405,7 @@ print(res.n_clusters, res.files["cluster_report"])
 sugar-pet spatial-norm raw/*_pet.nii.gz -o mni/ --spm-path /path/to/spm12 --jobs 4
 ```
 
-它会自动围绕头部裁剪图像、将原点移到大脑中心，然后输出 2 mm 的 MNI 空间图像。配准完成后请务必逐幅目视检查。桌面端的**空间标准化**页面执行的是完全相同的流程。
+它会自动围绕头部裁剪图像、将原点移到大脑中心，然后输出 2 mm 的 MNI 空间图像。配准完成后请务必逐幅目视检查。
 
 ## 实现说明及与原文的差异
 
@@ -477,18 +433,7 @@ uv run ruff check .
 
 * `scripts/build_atlas.py`：用于从 MNI 原始下载文件重新生成内置图谱。
 * `scripts/classify_flowchart.py`：用于重绘分类流程图（`docs/classify-flow-en.svg` 和 `-zh.svg`）；图中的阈值硬编码在脚本里，修改 `classify.py` 中的阈值后记得同步更新。
-* 分类报告的文案和样式表（`classify_text.json`、`report.css`）位于 `src/sugar_pet/data`，桌面端在 `app/core/data` 下有一份副本；两者不一致时测试会报错。
-
-[使用文档](https://lijiaxiang63.github.io/sugar-pet/zh/)是位于 [`docs/`](docs) 的 VitePress 站点，包含英文和中文（`docs/zh`）两个版本：
-
-```bash
-cd docs
-npm install
-npm run dev               # 在 http://localhost:5173/sugar-pet/ 本地预览
-sh scripts/screenshots.sh # 调用桌面应用重新截取文档截图（需要 Go 和 pngquant）
-```
-
-向 `main` 分支推送涉及 `docs/` 的改动时，GitHub Actions 会自动构建并部署到 GitHub Pages（[`docs.yml`](.github/workflows/docs.yml)）。
+* [桌面应用](https://github.com/lijiaxiang63/sugar-pet)的数值核心是本工具的 Go 移植版，并带有一份分类报告文案和样式表的副本（本仓库中位于 `src/sugar_pet/data` 的 `classify_text.json` 和 `report.css`）。那边的 `app/parity/run.py` 会逐项比较两者的输出。修改数值算法、文案或样式表时，两边要同步改。
 
 ## 参考文献
 

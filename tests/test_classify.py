@@ -1,7 +1,6 @@
 import json
 import struct
 import zlib
-from pathlib import Path
 
 import nibabel as nib
 import numpy as np
@@ -261,12 +260,6 @@ def test_texts_and_numbers():
         assert {"name-" + name, "expect-" + name, "caveat-" + name} <= set(_texts())
     assert [number(v) for v in (-2.25, -0.04, 0.04, None, 3)] == ["−2.2", "0.0", "0.0", "–", "3.0"]
     assert number(-37.5, 0) == "−38" and number(2.5, 0) == "2"
-    # The desktop app carries a copy of the texts and the style sheet.
-    here = Path(__file__).parent.parent
-    for name in ("classify_text.json", "report.css"):
-        copy = here / "app" / "core" / "data" / name
-        if copy.exists():
-            assert copy.read_bytes() == (here / "src" / "sugar_pet" / "data" / name).read_bytes(), name
 
 
 def test_cli(tmp_path, controls, capsys):
