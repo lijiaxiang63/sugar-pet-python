@@ -75,6 +75,17 @@ def cmd_init(args) -> int:
     return 0
 
 
+def _mask_ignored(method: str, options: str) -> str | None:
+    """What is wrong with giving a region to a method that would not use it."""
+    if method in NEEDS_REFERENCE:
+        return (
+            f"{options} cannot be used with '{method}', which uses the mask of the reference (build-reference --mask)"
+        )
+    if method == "spm-global":
+        return f"{options} cannot be used with 'spm-global', which uses no mask"
+    return None
+
+
 def cmd_methods(_args) -> int:
     print("Normalisation methods (-m):")
     for name, text in METHODS.items():
@@ -122,6 +133,8 @@ def cmd_normalize(args) -> int:
         problem = "--mask and --labels cannot be combined"
     elif (args.mask or args.labels) and len(methods) > 1:
         problem = "--mask and --labels can only be combined with a single method"
+    elif (args.mask or args.labels) and methods and not problem:
+        problem = _mask_ignored(methods[0], "--mask" if args.mask else "--labels")
     if problem:
         print(f"error: {problem}", file=sys.stderr)
         return 2
@@ -331,6 +344,8 @@ def cmd_compare(args) -> int:
     from .compare import compare_groups
 
     problem = _unknown_methods([args.method])
+    if args.mask and not problem:
+        problem = _mask_ignored(args.method, "--mask")
     if problem:
         print(f"error: {problem}", file=sys.stderr)
         return 2
@@ -469,7 +484,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("-o", "--output", required=True, help="output folder")
     p.add_argument("-r", "--reference", help="reference folder (needed for hn, ips, ihn)")
-    p.add_argument("--mask", help="built-in mask name or NIfTI file replacing the method's default region")
+    p.add_argument(
+        "--mask", help="built-in mask name or NIfTI file replacing the region of a reference-region method or ps"
+    )
     p.add_argument("--labels", help="atlas label numbers to use as the region, e.g. 34,85 (see 'sugar-pet labels')")
     p.add_argument(
         "--statistic",
@@ -561,7 +578,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--name", default="group1_vs_group2", help="prefix of the result files [group1_vs_group2]")
     p.add_argument("--covariates", nargs="+", help="TSV/CSV table(s) listing the covariates of all images")
     p.add_argument("--adjust-for", default="age,sex", help="columns to put in the model [age,sex]")
-    p.add_argument("--mask", help="built-in mask name or NIfTI file replacing the method's default region")
+    p.add_argument(
+        "--mask", help="built-in mask name or NIfTI file replacing the region of a reference-region method or ps"
+    )
     p.add_argument("--fwhm", type=float, help="smoothing in mm before the test [that of the reference, else 8]")
     p.add_argument("--analysis-mask", default="gray-matter", help="voxels to test: mask name or file [gray-matter]")
     p.add_argument("--correction", choices=("grf", "fdr", "none"), default="grf", help="multiple-comparison correction")

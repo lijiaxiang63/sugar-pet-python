@@ -96,6 +96,20 @@ def test_all_methods_and_errors(tmp_path, healthy, capsys):
     assert (tmp_path / "masks" / "pons.nii.gz").exists()
 
 
+@pytest.mark.parametrize("method", ["hn", "ips", "ihn", "spm-global"])
+def test_a_region_no_method_would_use_is_refused(tmp_path, method, capsys):
+    """It used to be ignored, and the labels were still written into factors.tsv."""
+    out = tmp_path / "out"
+    base = ["normalize", "x.nii.gz", "-m", method, "-r", "ref", "-o", str(out)]
+    for option in (["--labels", "34,85"], ["--mask", "pons"]):
+        assert main([*base, *option]) == 2
+        assert f"{option[0]} cannot be used with '{method}'" in capsys.readouterr().err
+    groups = ["--group1", "a.nii.gz", "b.nii.gz", "--group2", "c.nii.gz", "d.nii.gz"]
+    assert main(["compare", *groups, "-m", method, "--mask", "pons", "-o", str(out)]) == 2
+    assert f"--mask cannot be used with '{method}'" in capsys.readouterr().err
+    assert not out.exists()  # refused before anything is read or written
+
+
 def test_w_scores_from_a_participants_table(tmp_path, controls, patient, capsys):
     paths = []
     table = ["participant_id\tname\tage\tsex"]
