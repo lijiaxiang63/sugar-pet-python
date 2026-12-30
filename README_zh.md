@@ -489,8 +489,9 @@ sh scripts/screenshots.sh # 调用桌面应用重新截取文档截图（需要 
 
 ## 参考文献
 
-* López-González FJ, Silva-Rodríguez J, Paredes-Pacheco J, et al. Intensity
-  normalization methods in brain FDG-PET quantification. *NeuroImage* 2020;222:117229.
+* López-González FJ, Silva-Rodríguez J, Paredes-Pacheco J, et al.
+  [Intensity normalization methods in brain FDG-PET quantification](https://doi.org/10.1016/j.neuroimage.2020.117229).
+  *NeuroImage* 2020;222:117229。参见[原文 PDF](references/Lopez-Gonzalez-2020-NeuroImage-117229.pdf) 第 4–5 页，第 2.3.1–2.3.2 节。
 * Yakushev I, Hammers A, Fellgiebel A, et al. SPM-based count normalization
   provides excellent discrimination of mild Alzheimer's disease and amnestic
   mild cognitive impairment from healthy aging. *NeuroImage* 2009;44:43–50.
@@ -527,4 +528,7 @@ sh scripts/screenshots.sh # 调用桌面应用重新截取文档截图（需要 
 
 ## 许可
 
-代码部分采用 MIT 许可；内置图谱文件适用 [`src/sugar_pet/data/LICENSE-MNI`](src/sugar_pet/data/LICENSE-MNI) 中的 MNI 许可。本工具仅供科研使用，不作为医疗器械。
+代码采用 MIT 许可。内置图谱文件适用 [`src/sugar_pet/data/LICENSE-MNI`](src/sugar_pet/data/LICENSE-MNI) 中的 MNI 许可。
+[论文](references/Lopez-Gonzalez-2020-NeuroImage-117229.pdf) 版权归原作者所有（© 2020 The Authors），由 Elsevier Inc. 出版，按 [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/) 许可原样收录。
+
+本工具仅供科研使用，不作为医疗器械。

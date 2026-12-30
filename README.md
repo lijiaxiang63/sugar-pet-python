@@ -737,8 +737,10 @@ A push to `main` that touches `docs/` publishes it on GitHub Pages
 
 ## References
 
-* López-González FJ, Silva-Rodríguez J, Paredes-Pacheco J, et al. Intensity
-  normalization methods in brain FDG-PET quantification. *NeuroImage* 2020;222:117229.
+* López-González FJ, Silva-Rodríguez J, Paredes-Pacheco J, et al.
+  [Intensity normalization methods in brain FDG-PET quantification](https://doi.org/10.1016/j.neuroimage.2020.117229).
+  *NeuroImage* 2020;222:117229. [Original PDF](references/Lopez-Gonzalez-2020-NeuroImage-117229.pdf),
+  sections 2.3.1–2.3.2, pp. 4–5.
 * Yakushev I, Hammers A, Fellgiebel A, et al. SPM-based count normalization
   provides excellent discrimination of mild Alzheimer's disease and amnestic
   mild cognitive impairment from healthy aging. *NeuroImage* 2009;44:43–50.
@@ -777,4 +779,7 @@ A push to `main` that touches `docs/` publishes it on GitHub Pages
 
 MIT for the code. The bundled atlas files are covered by the MNI license in
 [`src/sugar_pet/data/LICENSE-MNI`](src/sugar_pet/data/LICENSE-MNI).
+The [article](references/Lopez-Gonzalez-2020-NeuroImage-117229.pdf) is © 2020 The Authors,
+published by Elsevier Inc. and included unchanged under
+[CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/).
 For research use only; not a medical device.
