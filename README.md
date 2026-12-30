@@ -188,7 +188,7 @@ Run `sugar-pet methods` to see this list in the terminal.
 | `region`         | Mean uptake of any region you choose (`--mask` or `--labels`, see below)   |       no       |
 | `ps`             | **Proportional scaling**: mean uptake of the gray-matter mask              |       no       |
 | `spm-global`     | SPM's global mean (all voxels above 1/8 of the image mean)                 |       no       |
-| `hn`             | **Histogram normalisation**: divide the image by the mean of the controls, take the *most frequent* ratio | yes |
+| `hn`             | **Histogram normalisation** uses the peak of the smoothed histogram of subject-to-template ratios | yes |
 | `ips`            | **Iterative PS**: do PS, find hypometabolic voxels, redo PS without them   |      yes       |
 | `ihn`            | **Iterative HN**: do HN, find hypometabolic voxels, redo HN without them   |      yes       |
 
@@ -216,9 +216,9 @@ For example, the paper's two other reference regions are built-in masks:
 
 Following the paper's conclusions:
 
-* **`hn` is a good default.** It needs no assumption about which regions are
-  affected and was the best data-driven method. `ihn` gives almost the same
-  factor (see [notes](#how-it-works-and-where-it-differs-from-the-paper)).
+* **`hn` is a good default.** It needs no advance choice of an unaffected
+  region. The paper found good recovery with both `hn` and `ihn`
+  (see [notes](#how-it-works-and-where-it-differs-from-the-paper)).
 * **`ps` is biased when hypometabolism is large.** The lesion lowers the global
   mean, the factor comes out too small, and healthy tissue then looks
   *hyper*metabolic. `ips` removes most of that bias.
@@ -669,10 +669,23 @@ app does the same on its **Spatial Normalisation** page.
 
 ## How it works, and where it differs from the paper
 
-* **HN.** The ratio image (subject / template) is computed inside the
-  gray-matter mask and the peak of its histogram is the factor. A raw histogram
-  maximum depends on the bin width, so the histogram is smoothed with a
-  Gaussian kernel (a kernel density estimate) before the peak is located.
+* **HN template.** [Section 2.3.2, p. 5](references/Lopez-Gonzalez-2020-NeuroImage-117229.pdf#page=5)
+  describes averaging the spatially normalised control PET images. By default,
+  the Python package first divides each smoothed control by the mask mean of
+  its unsmoothed scan, then averages the resulting images. This limits
+  the weight of high-intensity scans and can change the template's spatial pattern.
+* **HN mask.** The authors thresholded their controls' mean modulated MRI
+  gray-matter map at 0.1. The default here uses the ICBM 2009c gray-matter
+  probability map at the same threshold. Supply a study-specific binary mask
+  with `build-reference --mask`. HN and iHN use the saved mask even if
+  `normalize` is given `--mask` or `--labels`. In version 0.9.0 the latter
+  can still appear in `factors.tsv`. Use `--save-masks` to check the voxels used.
+* **HN factor.** Divide the smoothed scan by the template voxel by voxel
+  inside the valid mask. The paper uses the histogram maximum and leaves the
+  binning unspecified. Python uses 2,048 bins between the 0.5th and 99.5th
+  percentiles, smooths the counts with a Gaussian kernel and refines an
+  interior peak by quadratic interpolation. The saved image is the original
+  scan divided by this factor at the default target of 1.
 * **Finding abnormal voxels.** The paper runs SPM's two-sample t-test (one
   patient against the controls). sugar-pet computes the equivalent equal-variance
   t statistic directly, `t = (x − mean) / (sd · √(1 + 1/n))` with n − 1 degrees
@@ -681,10 +694,16 @@ app does the same on its **Spatial Normalisation** page.
   the controls either. sugar-pet therefore divides the subject's mean by the
   control template's mean over the *same* voxels. `--literal-ips` gives the
   plain mean as written in the paper.
-* **iHN ≈ HN.** Hypometabolic voxels sit in the tail of the ratio histogram,
-  far from its peak, so removing them barely moves the peak. Expect `hn` and
-  `ihn` factors to agree within a fraction of a percent; that robustness is
-  exactly why HN works well.
+* **iHN.** By default, re-estimate the peak once after excluding voxels with
+  lower uptake (one-sided, uncorrected p < 0.01). Voxels with zero control
+  SD are also dropped. When fewer than 20% of the starting voxels would
+  remain, keep the previous factor.
+* **Smoothing.** Use the same smoothing for factor
+  estimation and control statistics. In Python 0.9.0, setting a separate
+  `build-reference --factor-fwhm` can give different HN factors in `normalize`
+  and `zmap`. The former defaults to the smoothing used for the control
+  statistics and the latter applies the override. For iHN this
+  can also make the test compare images smoothed by different amounts.
 * **One scale.** `ps`, `ips`, `hn` and `ihn` are all scaled so that the
   gray-matter mask of a healthy brain averages about 1.
 * **Reference cluster.** The two-sample t-test (patients > controls, equal
@@ -701,9 +720,11 @@ app does the same on its **Spatial Normalisation** page.
   analysis belong to that analysis, which gives the same result whatever
   scaling was applied before.
 
-In a simulated image with a large 40 % cortical lesion (see `tests/`), the
-factor is off by −3.7 % with `ps`, −0.5 % with `ips` and less than 0.1 % with
-`hn` and `ihn`, the same ranking the paper reports.
+In the [synthetic test](tests/test_normalize.py) with 16 controls and no
+additional smoothing, reducing uptake by 40% in a large cortical region
+changed the factor relative to the same scan without the lesion by −3.7%
+for `ps`, −0.5% for `ips` and less than 0.1% for each of `hn` and `ihn`.
+The paper evaluated recovered lesion volumes and false positives.
 
 ## Development
 

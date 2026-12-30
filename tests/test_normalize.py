@@ -24,6 +24,55 @@ def test_histogram_mode_ignores_a_heavy_tail():
     assert values.mean() < 0.9  # ... while the mean is dragged down
 
 
+def test_hn_and_ihn_with_default_smoothing(controls, patient):
+    """Check the default 8 mm pipeline against unbinned densities and a direct two-sample test."""
+    from scipy import ndimage, optimize, stats
+
+    ref = Reference.build(controls)
+    mask = builtin_mask("gray-matter").get_fdata() > 0
+    assert np.array_equal(ref.mask, mask)  # full coverage in these synthetic images
+
+    def smoothed(img):
+        sigma = 8 / np.sqrt(8 * np.log(2)) / nib.affines.voxel_sizes(img.affine)
+        return ndimage.gaussian_filter(img.get_fdata(), sigma, mode="constant")[mask]
+
+    def peak(ratios):
+        # Use the package's trimming and bandwidth, but evaluate the Gaussian
+        # kernel at each observation instead of binning and interpolating.
+        width = 0.25 * 1.4826 * stats.median_abs_deviation(ratios)
+        lo, hi = np.percentile(ratios, [0.5, 99.5])
+        sample = ratios[(ratios >= lo) & (ratios <= hi)]
+
+        def loss(x):
+            return -np.exp(-0.5 * ((sample - x) / width) ** 2).sum()
+
+        return optimize.minimize_scalar(loss, bounds=(lo, hi), method="bounded").x
+
+    # The package scales each control before averaging. The default scale
+    # comes from the unsmoothed image, even though the template is smoothed.
+    group = np.stack([smoothed(c) for c in controls])
+    scales = np.array([c.get_fdata()[mask].mean() for c in controls])
+    template = (group / scales[:, None]).mean(axis=0)
+    np.testing.assert_allclose(ref.template[mask], template, rtol=1e-6)
+    subject = smoothed(patient)
+    ratios = subject / template
+    hn = normalize(patient, "hn", reference=ref)
+    assert hn.factor == pytest.approx(peak(ratios), rel=1e-4)
+    np.testing.assert_allclose(hn.image.get_fdata() * hn.factor, patient.get_fdata(), rtol=1e-6, atol=1e-6)
+
+    # Test the same initial scaling, using individual controls rather than
+    # the saved voxel means and standard deviations.
+    factors = np.array(ref.meta["control_factors"]["hn"])
+    np.testing.assert_allclose(factors, [peak(c / template) for c in group], rtol=1e-4)
+    test = stats.ttest_ind((subject / hn.factor)[None], group / factors[:, None], equal_var=True, alternative="less")
+    keep = test.pvalue >= 0.01
+    ihn = normalize(patient, "ihn", reference=ref)
+    assert ihn.info["initial_factor"] == hn.factor
+    assert ihn.info["iterations"] == 1
+    assert np.array_equal(ihn.mask[mask], keep)
+    assert ihn.factor == pytest.approx(peak(ratios[keep]), rel=1e-4)
+
+
 def test_single_subject_t_is_the_two_sample_t_test():
     from scipy import stats
 
@@ -98,8 +147,7 @@ def test_healthy_subject_gets_the_same_factor_from_all_data_driven_methods(healt
 
 
 def test_lesion_bias_ranking(patient, healthy, reference):
-    """The paper's central result: PS is dragged down by a large lesion,
-    HN much less, and the iterative versions improve on both."""
+    """Check the effect of a large synthetic lesion on the estimated factors."""
     truth = {m: normalize(healthy, m, reference=reference).factor for m in ("ps", "hn")}
     bias = {}
     for method in ("ps", "ips", "hn", "ihn"):
