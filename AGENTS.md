@@ -49,3 +49,14 @@ open build/darwin-arm64/SUGAR-PET.app
 
 - 修改桌面 app 后，**不要**急着重新生成截图（`docs/public/screenshots/`、`app/screenshots/`，即 `docs/scripts/screenshots.sh` 或 `--snapshot`），除非我主动提出。
 - 界面改动可能还会反复调整；如果截图已明显过时，在回复里提一句即可。
+
+## Brain
+
+`brain/` 是 Obsidian 格式的笔记库，作为跨会话的持久记忆（来自
+[brainmaxxing](https://github.com/poteto/brainmaxxing)）。
+
+- **先读**：动手前先看 `brain/index.md`，读与任务相关的笔记。
+- **后写**：犯错、被纠正，或对代码库有值得记录的发现之后，写进去。
+- **结构**：一个主题一个文件；目录用 `[[wikilink]]` 索引，索引里不写正文。
+- **维护**：删掉过时的笔记和残留文件。
+- 仓库是公开的，不要写入患者数据或其他私人信息。
