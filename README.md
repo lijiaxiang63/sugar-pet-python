@@ -370,7 +370,8 @@ The factor of an image is estimated the way those of the controls were. That
 is the mean of the region and the default smoothing of each method, unless
 the reference was built with `--statistic median` or `--factor-fwhm 6` (the
 counterparts of `--statistic` and `--fwhm` of `normalize`): the reference
-remembers them, and `zmap` and `classify` follow.
+remembers them, and `zmap` and `classify` follow. (iPS always takes the
+smoothing of the control statistics.)
 
 ### Adjusting for age and sex (W-scores)
 
@@ -677,9 +678,9 @@ app does the same on its **Spatial Normalisation** page.
 * **HN mask.** The authors thresholded their controls' mean modulated MRI
   gray-matter map at 0.1. The default here uses the ICBM 2009c gray-matter
   probability map at the same threshold. Supply a study-specific binary mask
-  with `build-reference --mask`. HN and iHN use the saved mask even if
-  `normalize` is given `--mask` or `--labels`. In version 0.9.0 the latter
-  can still appear in `factors.tsv`. Use `--save-masks` to check the voxels used.
+  with `build-reference --mask`. HN, iPS and iHN always use the saved mask, so
+  `normalize` and `compare` refuse a `--mask` or `--labels` given with them.
+  (Version 0.9.0 ignored it, but still wrote the labels into `factors.tsv`.)
 * **HN factor.** Divide the smoothed scan by the template voxel by voxel
   inside the valid mask. The paper uses the histogram maximum and leaves the
   binning unspecified. Python uses 2,048 bins between the 0.5th and 99.5th
@@ -692,18 +693,27 @@ app does the same on its **Spatial Normalisation** page.
   of freedom, so no SPM is needed.
 * **iPS.** After voxels are removed, the remaining ones no longer average 1 in
   the controls either. sugar-pet therefore divides the subject's mean by the
-  control template's mean over the *same* voxels. `--literal-ips` gives the
-  plain mean as written in the paper.
+  control template's mean over the *same* voxels. `--literal-ips` repeats the
+  proportional scaling with the remaining voxels alone, as written in the
+  paper: their mean (or median) in the image as the controls were scaled by,
+  which by default is the unsmoothed scan. The factor is biased when the
+  voxels left out normally take up more or less than the rest, so this is not
+  the default.
 * **iHN.** By default, re-estimate the peak once after excluding voxels with
   lower uptake (one-sided, uncorrected p < 0.01). Voxels with zero control
   SD are also dropped. When fewer than 20% of the starting voxels would
   remain, keep the previous factor.
-* **Smoothing.** Use the same smoothing for factor
-  estimation and control statistics. In Python 0.9.0, setting a separate
-  `build-reference --factor-fwhm` can give different HN factors in `normalize`
-  and `zmap`. The former defaults to the smoothing used for the control
-  statistics and the latter applies the override. For iHN this
-  can also make the test compare images smoothed by different amounts.
+* **Smoothing.** Each step takes the smoothing the controls had for it. The
+  test for abnormal voxels and all of iPS take that of the control statistics
+  (`build-reference --fwhm`); the HN and iHN factors take `--factor-fwhm`
+  where the reference was built with one. `normalize`, `zmap` and `classify`
+  do the same. `normalize --fwhm` replaces all of these: give 0 if the images
+  are already smoothed like the controls, and leave it out for images that are
+  not, as their factors would be off and sugar-pet cannot tell. `--literal-ips`
+  with a reference whose two smoothings differ (as by default) needs images
+  that are not smoothed yet. Version 0.9.0 took one smoothing for every step,
+  which shifted the iPS maps, and some iHN maps, of references built with
+  `--factor-fwhm`.
 * **One scale.** `ps`, `ips`, `hn` and `ihn` are all scaled so that the
   gray-matter mask of a healthy brain averages about 1.
 * **Reference cluster.** The two-sample t-test (patients > controls, equal
