@@ -478,9 +478,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="reference regions and ps: mean or median of the region [mean]",
     )
     p.add_argument("--target", type=float, default=1.0, help="value of the reference in the output images [1]")
-    p.add_argument("--fwhm", type=float, help="smoothing in mm before estimating the factor (0 = none)")
+    p.add_argument(
+        "--fwhm",
+        type=float,
+        help="smoothing in mm before estimating the factor; by default hn, ips and ihn smooth like the reference "
+        "and the others do not (0: the images are already smoothed like its controls)",
+    )
     _add_iterative_options(p)
-    p.add_argument("--literal-ips", action="store_true", help="ips: plain mean of the remaining voxels")
+    p.add_argument(
+        "--literal-ips", action="store_true", help="ips: scale by the remaining voxels alone, as the paper writes"
+    )
     p.add_argument("--factors-only", action="store_true", help="only write factors.tsv, no images")
     p.add_argument("--save-masks", action="store_true", help="also save the mask each factor came from")
     p.set_defaults(func=cmd_normalize)

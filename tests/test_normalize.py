@@ -6,7 +6,7 @@ import pytest
 from conftest import make_pet
 
 from sugar_pet import MASKS, METHODS, Reference, builtin_mask, labels_mask, normalize, reference_cluster, zmap
-from sugar_pet.imageops import histogram_mode, spm_global
+from sugar_pet.imageops import histogram_mode, smooth, spm_global
 from sugar_pet.normalize import REGION_METHODS, single_subject_t
 
 TRUE_SCALE = 5000.0
@@ -427,3 +427,59 @@ def test_zmap_scales_the_image_as_the_controls_were(method, healthy, reference_b
     mean, std = ref.control_stats(method)
     data = res.image.get_fdata(dtype=np.float32)
     np.testing.assert_allclose(z[inside], (data[inside] - mean[inside]) / std[inside], atol=1e-3)
+
+
+# (smoothing of the control statistics, smoothing before their factors)
+@pytest.fixture(scope="module", params=[(8, 0), (8, 6), (8, 16), (0, 12)], ids=lambda p: f"{p[0]}mm-factors{p[1]}mm")
+def reference_two_smoothings(controls, request):
+    fwhm, factor_fwhm = request.param
+    return Reference.build(controls, fwhm=fwhm, factor_fwhm=factor_fwhm)
+
+
+def _mean_z(img, method, ref, **options):
+    """Mean z in the reference mask of an image normalised with ``options``."""
+    res = normalize(img, method, reference=ref, **options)
+    mean, std = ref.control_stats(method)
+    inside = ref.mask & (std > 0)
+    data = smooth(res.image.get_fdata(dtype=np.float32), img.affine, ref.fwhm)
+    return ((data[inside] - mean[inside]) / std[inside]).mean()
+
+
+@pytest.mark.parametrize("max_iter", [0, 1, 5])
+@pytest.mark.parametrize("method", ["hn", "ips", "ihn"])
+def test_a_smoothing_of_the_factors_leaves_a_healthy_scan_healthy(healthy, reference_two_smoothings, method, max_iter):
+    """Factors and tests each take the smoothing the controls had for them."""
+    ref = reference_two_smoothings
+    assert abs(_mean_z(healthy, method, ref, max_iter=max_iter)) < 0.2
+    # A map estimates the factor the same way as normalize() does.
+    z = zmap(healthy, method, reference=ref, max_iter=max_iter)
+    res = normalize(healthy, method, reference=ref, max_iter=max_iter)
+    assert f"factor={res.factor:.6g} " in z.header["descrip"].item().decode()
+    assert res.info["fwhm_mm"] == (ref.fwhm if method == "ips" else ref.factor_fwhm)
+    if method != "hn":
+        assert res.info["test_fwhm_mm"] == ref.fwhm
+        assert res.info["excluded_fraction"] < 0.05  # about 1% by chance
+
+
+def test_literal_ips_shares_the_scale_of_the_controls(healthy, reference, reference_two_smoothings):
+    """The plain mean is taken of the image as the controls were scaled, not as they were tested."""
+    for ref in (reference, reference_two_smoothings):
+        assert abs(_mean_z(healthy, "ips", ref, literal_ips=True)) < 0.2
+        relative = normalize(healthy, "ips", reference=ref, max_iter=0)
+        assert normalize(healthy, "ips", reference=ref, max_iter=0, literal_ips=True).factor == relative.factor
+
+
+@pytest.mark.parametrize("factor_fwhm", [None, 12])
+def test_literal_ips_takes_the_median_when_the_controls_did(healthy, controls, factor_fwhm):
+    ref = Reference.build(controls, fwhm=8, statistic="median", factor_fwhm=factor_fwhm)
+    assert abs(_mean_z(healthy, "ips", ref, literal_ips=True)) < 0.2
+
+
+@pytest.mark.parametrize("method", ["hn", "ips", "ihn"])
+def test_images_already_smoothed_are_not_smoothed_again(healthy, controls, method):
+    """fwhm=0 says so, and is kept for every step."""
+    ref = Reference.build(controls, fwhm=8)
+    smoothed = nib.Nifti1Image(smooth(healthy.get_fdata(dtype=np.float32), healthy.affine, 8), healthy.affine)
+    res = normalize(smoothed, method, reference=ref, fwhm=0)
+    assert res.info["fwhm_mm"] == 0 and res.info.get("test_fwhm_mm", 0) == 0
+    assert res.factor == pytest.approx(normalize(healthy, method, reference=ref).factor, rel=1e-6)

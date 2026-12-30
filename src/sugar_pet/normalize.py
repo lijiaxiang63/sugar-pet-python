@@ -93,18 +93,24 @@ def _exclusion(t: np.ndarray, df: int, p_threshold: float, exclude: str) -> np.n
     raise ValueError("exclude must be 'hypo' or 'both'")
 
 
-def _iterate(base, data, ref, mask0, factor0, p_threshold, exclude, max_iter, min_fraction, literal):
+def _iterate(base, data, tested, literal, ref, mask0, factor0, p_threshold, exclude, max_iter, min_fraction):
     """Refine a PS or HN factor by leaving out voxels that look abnormal.
 
     The subject, scaled by the current factor, is compared with the
     controls voxel by voxel; significant voxels are dropped from the mask
     and the factor is estimated again from what is left.
+
+    The factor is estimated from ``data``.  The test takes ``tested``: the
+    same image smoothed like the controls were for their mean and SD, as
+    another smoothing would make healthy voxels look abnormal.  ``literal``
+    is ``None``, or the image that the plain mean of the remaining voxels
+    is taken of.
     """
     mean, std = (ref.template, ref.ps_std) if base == "ps" else (ref.hn_mean, ref.hn_std)
     usable = mask0 & (std > 0)
     factor, mask, n_iter = factor0, mask0, 0
     for _ in range(max_iter):
-        t = single_subject_t(data / factor, mean, std, ref.n)
+        t = single_subject_t(tested / factor, mean, std, ref.n)
         new_mask = usable & ~_exclusion(t, ref.n - 1, p_threshold, exclude)
         if new_mask.sum() < min_fraction * mask0.sum():
             warnings.warn(
@@ -118,8 +124,9 @@ def _iterate(base, data, ref, mask0, factor0, p_threshold, exclude, max_iter, mi
         n_iter += 1
         if base == "hn":
             factor = histogram_mode(data[mask] / ref.template[mask])
-        elif literal:
-            factor = region_mean(data, mask)
+        elif literal is not None:
+            # Proportional scaling once more, as the controls were scaled.
+            factor = region_stat(literal, mask, ref.statistic)
         else:
             # Dividing by the control mean of the *same* voxels keeps the
             # scale comparable to the controls whatever the mask has lost.
@@ -161,9 +168,15 @@ def normalize(
         reference is given and no mask is passed).
     fwhm
         Smoothing (mm) applied before the factor is estimated.  The output
-        image itself is never smoothed.  Defaults to the smoothing of the
-        reference for ``hn``/``ips``/``ihn`` and to no smoothing otherwise.
-        Pass 0 if your images are already smoothed.
+        image itself is never smoothed.  Leave it out for images as they
+        were reconstructed: ``hn``, ``ips`` and ``ihn`` then smooth them like
+        the controls of the reference (``hn`` and ``ihn`` estimate the
+        factor after its ``factor_fwhm``, if it has one; voxels are always
+        tested after the smoothing of its statistics), and the other methods
+        do not smooth.  A value given here is applied instead, for every
+        step.  Pass 0 only if the images are already smoothed like the
+        controls: the factors of unsmoothed images would be off, and that
+        cannot be told from the image.
     statistic
         ``"mean"`` or ``"median"`` of the region, for the reference-region
         methods and ``"ps"``.  The other methods ignore it.
@@ -181,8 +194,11 @@ def normalize(
     min_fraction
         For ``ips``/``ihn``: never let the mask shrink below this fraction.
     literal_ips
-        For ``ips``: use the plain mean of the remaining voxels, as written
-        in the paper, instead of the mean relative to the control template.
+        For ``ips``: repeat the proportional scaling with the remaining
+        voxels, as written in the paper, instead of relating their mean to
+        the control template.  It is the mean (or the median) of the image
+        as the controls of the reference were scaled by, so it needs an
+        image that is not smoothed yet.
 
     Returns
     -------
@@ -205,9 +221,16 @@ def normalize(
     if reference is not None:
         ref = reference if isinstance(reference, Reference) else Reference.load(reference)
         ref = ref.on_grid(img)
-        if fwhm is None and method in NEEDS_REFERENCE:
-            fwhm = ref.fwhm
-    fwhm = float(fwhm or 0.0)
+    # Smoothing before the factor is estimated, before voxels are tested
+    # against the controls, and before the plain mean of literal_ips.
+    if fwhm is not None or method not in NEEDS_REFERENCE:
+        fwhm = test_fwhm = literal_fwhm = float(fwhm or 0.0)
+    else:
+        test_fwhm = float(ref.fwhm)
+        literal_fwhm = float(ref.factor_fwhm or 0.0)
+        # iPS relates the image to the template, so it takes the smoothing of
+        # the template.  The HN factors of the controls have their own.
+        fwhm = test_fwhm if method == "ips" or ref.factor_fwhm is None else float(ref.factor_fwhm)
     data = smooth(raw, img.affine, fwhm)
     valid = valid_voxels(raw)
     info["fwhm_mm"] = fwhm
@@ -243,8 +266,13 @@ def normalize(
         final_mask = mask0
         if method in ("ips", "ihn"):
             info["initial_factor"] = float(factor)
+            info["test_fwhm_mm"] = test_fwhm
+            tested = data if test_fwhm == fwhm else smooth(raw, img.affine, test_fwhm)
+            literal = None
+            if literal_ips and method == "ips":
+                literal = data if literal_fwhm == fwhm else smooth(raw, img.affine, literal_fwhm)
             factor, final_mask, n_iter = _iterate(
-                base, data, ref, mask0, factor, p_threshold, exclude, max_iter, min_fraction, literal_ips
+                base, data, tested, literal, ref, mask0, factor, p_threshold, exclude, max_iter, min_fraction
             )
             info["iterations"] = n_iter
             info["excluded_fraction"] = float(1.0 - final_mask.sum() / mask0.sum())

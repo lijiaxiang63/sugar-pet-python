@@ -132,7 +132,10 @@ class Reference:
             regions), and the smoothing in mm before a factor is estimated
             (``None``: the default of each method).  The reference remembers
             them, and z-score maps estimate the factor of an image the same
-            way.  Leave them alone unless you normalise your images so.
+            way, as does :func:`~sugar_pet.normalize` with ``hn`` and
+            ``ihn``.  iPS always takes the smoothing of the template
+            (``fwhm``).  Leave them alone unless you normalise your images
+            so.
         """
         if statistic not in ("mean", "median"):
             raise ValueError("statistic must be 'mean' or 'median'")

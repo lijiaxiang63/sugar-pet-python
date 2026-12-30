@@ -12,7 +12,7 @@ import numpy as np
 from .covariates import design_row
 from .imageops import smooth, valid_voxels
 from .masks import get_mask
-from .normalize import normalize
+from .normalize import NEEDS_REFERENCE, normalize
 from .reference import Reference
 
 
@@ -71,7 +71,8 @@ def _zmap(image, method, reference, covariates, p_threshold, exclude, max_iter):
         image,
         method,
         reference=ref,
-        fwhm=ref.factor_fwhm,
+        # HN, iPS and iHN take the smoothing of each step from the reference.
+        fwhm=None if method in NEEDS_REFERENCE else ref.factor_fwhm,
         statistic=ref.statistic,
         p_threshold=p_threshold,
         exclude=exclude,
